@@ -5,7 +5,7 @@
 **Français** · [English](README.md)
 
 **Un protocole d'attestation, modélisé et prouvé en Rocq.**<br/>
-Si le vérifieur accepte un rapport, le programme attendu a vraiment tourné, ou deux programmes ont la même empreinte.
+Si le vérifieur accepte un rapport, un programme ayant l'empreinte attendue a vraiment tourné, à condition que le tag soit infalsifiable et le nonce impossible à deviner.
 
 [![Licence : Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
 ![Rocq 9.2](https://img.shields.io/badge/Rocq-9.2-c2410c)
@@ -25,7 +25,7 @@ Si le vérifieur accepte un rapport, le programme attendu a vraiment tourné, ou
 | | |
 |---|---|
 | **Ce que c'est** | Un modèle Rocq d'attestation à distance : un vérifieur envoie un nonce, une machine mesure un programme, l'exécute et rend (nonce, mesure, sortie, tag) |
-| **Ce qui est prouvé** | Un rapport accepté implique que le programme attendu a tourné après le défi et a produit cette sortie, sauf collision de l'empreinte |
+| **Ce qui est prouvé** | Un rapport accepté implique qu'un programme ayant l'empreinte attendue a tourné après le défi et a produit cette sortie, sous les deux hypothèses ci-dessous |
 | **Ce qui est supposé** | Un tag infalsifiable et un nonce imprévisible, prémisses explicites des théorèmes |
 | **Axiomes** | Aucun : `Print Assumptions` répond « Closed under the global context » pour les 17 résultats listés à la fin de `proofs/Temoins.v` |
 | **Ce qui manque** | Tout lien avec une vraie machine, ainsi qu'un vrai MAC et une vraie empreinte |
@@ -33,7 +33,7 @@ Si le vérifieur accepte un rapport, le programme attendu a vraiment tourné, ou
 ## Le protocole
 
 <p align="center">
-  <img alt="Fonctionnement du protocole aizelin-attest : le vérifieur envoie un nonce à travers un attaquant, la machine mesure le programme, l'exécute et signe le rapport ; Rocq prouve qu'un rapport accepté implique que le programme attendu a tourné, sous hypothèses explicites" src="docs/img/how-it-works.fr.svg" width="640">
+  <img alt="Fonctionnement du protocole aizelin-attest : le vérifieur envoie un nonce à travers un attaquant, la machine mesure le programme, l'exécute et signe le rapport ; Rocq prouve qu'un rapport accepté implique qu'un programme ayant l'empreinte attendue a tourné, sous hypothèses explicites" src="docs/img/how-it-works.fr.svg" width="640">
 </p>
 
 L'attaquant est au milieu. Il choisit le programme chargé, le nonce donné à la machine et le couple (rapport, tag) remis au vérifieur. Le message authentifié est `domaine ‖ nonce ‖ mesure ‖ longueur ‖ sortie`.
@@ -59,7 +59,7 @@ Ce sont des prémisses des théorèmes. Elles ne sont jamais prouvées ici.
 - **Le vérifieur** compare le nonce, la mesure et le tag.
 - **La machine** (règles de `step`) lit un nonce de largeur fixe, mesure au chargement, exécute le code mesuré et n'émet un tag qu'après une exécution.
 
-La résistance aux collisions de `H` n'est *pas* supposée : la collision est une branche de la conclusion.
+La résistance aux collisions de `H` n'est *pas* supposée. Une empreinte de largeur fixe sur des programmes de toute longueur a toujours des collisions : `accepted_report_ran_p0` seul n'exclut donc pas un autre programme, et l'énoncé sur lequel s'appuyer est `accepted_report_ran`. Que personne ne sache trouver un tel programme est une propriété d'une vraie empreinte, hors de ce modèle.
 
 ## Pourquoi chaque contrôle est nécessaire
 

@@ -5,7 +5,7 @@
 [Français](README.fr.md) · **English**
 
 **An attestation protocol, modelled and proved in Rocq.**<br/>
-If the verifier accepts a report, the expected program really ran, or two programs share the same hash.
+If the verifier accepts a report, a program with the expected hash really ran, provided the tag cannot be forged and the nonce cannot be guessed.
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 ![Rocq 9.2](https://img.shields.io/badge/Rocq-9.2-c2410c)
@@ -25,7 +25,7 @@ If the verifier accepts a report, the expected program really ran, or two progra
 | | |
 |---|---|
 | **What it is** | A Rocq model of remote attestation: a verifier sends a nonce, a machine measures a program, runs it and returns (nonce, measurement, output, tag) |
-| **What is proved** | An accepted report implies that the expected program ran after the challenge and produced this output, unless the hash has a collision |
+| **What is proved** | An accepted report implies that a program with the expected hash ran after the challenge and produced this output, under the two hypotheses below |
 | **What is assumed** | An unforgeable tag and an unpredictable nonce, as explicit premises of the theorems |
 | **Axioms** | None: `Print Assumptions` reports "Closed under the global context" for the 17 results listed at the end of `proofs/Temoins.v` |
 | **What is missing** | Any link with a real machine, and a real MAC and hash |
@@ -33,7 +33,7 @@ If the verifier accepts a report, the expected program really ran, or two progra
 ## The protocol
 
 <p align="center">
-  <img alt="How the aizelin-attest protocol works: a verifier sends a nonce through an attacker, the machine measures the program, runs it and tags the report; Rocq proves that an accepted report means the expected program ran, under stated assumptions" src="docs/img/how-it-works.en.svg" width="640">
+  <img alt="How the aizelin-attest protocol works: a verifier sends a nonce through an attacker, the machine measures the program, runs it and tags the report; Rocq proves that an accepted report means a program with the expected hash ran, under stated assumptions" src="docs/img/how-it-works.en.svg" width="640">
 </p>
 
 The attacker sits in the middle. It chooses the loaded program, the nonce given to the machine, and the (report, tag) handed to the verifier. The authenticated message is `domain ‖ nonce ‖ measurement ‖ length ‖ output`.
@@ -59,7 +59,7 @@ These are premises of the theorems. They are never proved here.
 - **The verifier** compares the nonce, the measurement and the tag.
 - **The machine** (rules of `step`) reads a fixed-width nonce, measures at load time, runs the measured code, and emits a tag only after a run.
 
-Collision resistance of `H` is *not* assumed: the collision is a branch of the conclusion.
+Collision resistance of `H` is *not* assumed. A fixed-width hash over programs of any length always has collisions, so `accepted_report_ran_p0` alone does not rule out another program: the statement to rely on is `accepted_report_ran`. That nobody can find such a program is a property of a real hash, outside this model.
 
 ## Why each check is needed
 
