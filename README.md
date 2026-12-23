@@ -32,18 +32,9 @@ If the verifier accepts a report, the expected program really ran, or two progra
 
 ## The protocol
 
-```mermaid
-sequenceDiagram
-  participant V as Verifier
-  participant A as Attacker
-  participant M as Machine
-  V->>A: nonce
-  A->>M: program p, nonce
-  Note over M: measures p, runs it,<br/>then computes the tag
-  M->>A: report (nonce, measurement, output) and tag
-  A->>V: report and tag
-  Note over V: compares nonce, measurement and tag,<br/>then accepts or rejects
-```
+<p align="center">
+  <img alt="How the aizelin-attest protocol works: a verifier sends a nonce through an attacker, the machine measures the program, runs it and tags the report; Rocq proves that an accepted report means the expected program ran, under stated assumptions" src="docs/img/how-it-works.en.svg" width="640">
+</p>
 
 The attacker sits in the middle. It chooses the loaded program, the nonce given to the machine, and the (report, tag) handed to the verifier. The authenticated message is `domain ‖ nonce ‖ measurement ‖ length ‖ output`.
 

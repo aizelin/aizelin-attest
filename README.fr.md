@@ -32,18 +32,9 @@ Si le vérifieur accepte un rapport, le programme attendu a vraiment tourné, ou
 
 ## Le protocole
 
-```mermaid
-sequenceDiagram
-  participant V as Vérifieur
-  participant A as Attaquant
-  participant M as Machine
-  V->>A: nonce
-  A->>M: programme p, nonce
-  Note over M: mesure p, l'exécute,<br/>puis calcule le tag
-  M->>A: rapport (nonce, mesure, sortie) et tag
-  A->>V: rapport et tag
-  Note over V: compare nonce, mesure et tag,<br/>puis accepte ou refuse
-```
+<p align="center">
+  <img alt="Fonctionnement du protocole aizelin-attest : le vérifieur envoie un nonce à travers un attaquant, la machine mesure le programme, l'exécute et signe le rapport ; Rocq prouve qu'un rapport accepté implique que le programme attendu a tourné, sous hypothèses explicites" src="docs/img/how-it-works.fr.svg" width="640">
+</p>
 
 L'attaquant est au milieu. Il choisit le programme chargé, le nonce donné à la machine et le couple (rapport, tag) remis au vérifieur. Le message authentifié est `domaine ‖ nonce ‖ mesure ‖ longueur ‖ sortie`.
 
