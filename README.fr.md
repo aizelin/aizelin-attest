@@ -1,61 +1,123 @@
+<div align="center">
+
 # aizelin-attest
 
 **Français** · [English](README.md)
 
-Modèle en Rocq d'un protocole d'attestation : un vérificateur envoie un nonce, une machine mesure un programme, l'exécute et renvoie (nonce, empreinte, sortie, tag).
+**Un protocole d'attestation, modélisé et prouvé en Rocq.**<br/>
+Si le vérifieur accepte un rapport, le programme attendu a vraiment tourné, ou deux programmes ont la même empreinte.
 
-**Le lien avec le processeur n'est pas prouvé.** La « machine » est une règle de transition du modèle, pas un matériel ni un logiciel.
+[![Licence : Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
+![Rocq 9.2](https://img.shields.io/badge/Rocq-9.2-c2410c)
+![Portée : modèle seul](https://img.shields.io/badge/port%C3%A9e-mod%C3%A8le%20seul-283272)
 
-## Compiler
+[En bref](#en-bref) · [Protocole](#le-protocole) · [Théorèmes](#ce-qui-est-prouvé) · [Hypothèses](#ce-qui-est-supposé) · [Nécessité](#pourquoi-chaque-contrôle-est-nécessaire) · [Limites](#ce-qui-nest-pas-prouvé) · [Compilation](#compilation)
 
-Rocq 9.2, aucune autre dépendance : `bash scripts/build.sh`
+</div>
 
-## Prouvé
+---
 
-Message authentifié : `domaine ‖ nonce ‖ empreinte ‖ longueur ‖ sortie`. L'attaquant choisit le programme chargé, le nonce fourni à la machine et le (rapport, tag) remis au vérificateur.
+> [!IMPORTANT]
+> **Le lien avec un processeur n'est pas prouvé.** La « machine » est une règle de transition du modèle, ni du matériel ni du logiciel.
+
+## En bref
+
+| | |
+|---|---|
+| **Ce que c'est** | Un modèle Rocq d'attestation à distance : un vérifieur envoie un nonce, une machine mesure un programme, l'exécute et rend (nonce, mesure, sortie, tag) |
+| **Ce qui est prouvé** | Un rapport accepté implique que le programme attendu a tourné après le défi et a produit cette sortie, sauf collision de l'empreinte |
+| **Ce qui est supposé** | Un tag infalsifiable et un nonce imprévisible, prémisses explicites des théorèmes |
+| **Axiomes** | Aucun : `Print Assumptions` répond « Closed under the global context » pour les 17 résultats listés à la fin de `proofs/Temoins.v` |
+| **Ce qui manque** | Tout lien avec une vraie machine, ainsi qu'un vrai MAC et une vraie empreinte |
+
+## Le protocole
+
+```mermaid
+sequenceDiagram
+  participant V as Vérifieur
+  participant A as Attaquant
+  participant M as Machine
+  V->>A: nonce
+  A->>M: programme p, nonce
+  Note over M: mesure p, l'exécute,<br/>puis calcule le tag
+  M->>A: rapport (nonce, mesure, sortie) et tag
+  A->>V: rapport et tag
+  Note over V: compare nonce, mesure et tag,<br/>puis accepte ou refuse
+```
+
+L'attaquant est au milieu. Il choisit le programme chargé, le nonce donné à la machine et le couple (rapport, tag) remis au vérifieur. Le message authentifié est `domaine ‖ nonce ‖ mesure ‖ longueur ‖ sortie`.
+
+## Ce qui est prouvé
 
 | Théorème | Énoncé |
 |---|---|
-| `encode_inj` | l'encodage est injectif à largeurs de nonce et d'empreinte fixées |
-| `accepted_report_ran` | rapport accepté : défi, chargement d'un `p` avec ce nonce, exécution de `p` produisant la sortie, acceptation, dans cet ordre ; `H p = H p0` |
-| `accepted_report_ran_p0` | collision sur `H` avec `p0`, ou bien `p0` a tourné |
+| `accepted_report_ran` | un rapport accepté implique, dans cet ordre : le défi, le chargement d'un `p` avec ce nonce, l'exécution de `p` qui produit la sortie, l'acceptation ; et `H p = H p0` |
+| `accepted_report_ran_p0` | soit `p0` a tourné, soit `H` a une collision avec `p0` |
 | `accepted_once` | un nonce n'est accepté qu'une fois |
-| `honest_run_accepted` | une session honnête est acceptée et vérifie les hypothèses |
+| `encode_inj` | l'encodage est injectif à largeurs de nonce et de mesure fixées |
+| `honest_run_accepted` | une session honnête est acceptée et satisfait les hypothèses : les théorèmes ne sont pas vides |
 
-Axiomes : aucun (`Print Assumptions` : « Closed under the global context » pour les 17 résultats listés à la fin de `proofs/Temoins.v`).
+`p0` est le programme attendu et `H` l'empreinte utilisée pour la mesure. Le vérifieur complet refuse aussi une sortie modifiée, un autre programme et un rapport rejoué : `modified_output_rejected`, `other_program_rejected`, `replayed_report_rejected`.
 
-## Hypothèses des théorèmes (prémisses, jamais démontrées)
+## Ce qui est supposé
 
-- `Unforgeable` : un tag valide accepté porte sur un message que la machine a authentifié auparavant.
-- `Unpredictable` : le nonce d'un défi n'a pas été fourni à la machine avant ce défi (un nonce réutilisé la viole).
-- Résistance aux collisions de `H` : non supposée, la collision est une branche de la conclusion.
-- Vérificateur : compare nonce, empreinte et tag.
-- Machine (règles de `step`) : lit un nonce de largeur fixe, mesure au chargement, exécute le code mesuré, n'émet un tag qu'après exécution.
+Ce sont des prémisses des théorèmes. Elles ne sont jamais prouvées ici.
 
-## Nécessité (`proofs/Temoins.v`)
+- **`Unforgeable`** : un tag valide accepté porte sur un message que la machine a authentifié plus tôt.
+- **`Unpredictable`** : le nonce d'un défi n'a pas été donné à la machine avant ce défi. Un nonce réutilisé casse cette hypothèse.
+- **Le vérifieur** compare le nonce, la mesure et le tag.
+- **La machine** (règles de `step`) lit un nonce de largeur fixe, mesure au chargement, exécute le code mesuré et n'émet un tag qu'après une exécution.
+
+La résistance aux collisions de `H` n'est *pas* supposée : la collision est une branche de la conclusion.
+
+## Pourquoi chaque contrôle est nécessaire
+
+Pour chaque garantie, `proofs/Temoins.v` prouve un contre-exemple : sans elle, une attaque passe.
 
 | Garantie retirée | Contre-exemple |
 |---|---|
 | comparaison du nonce | `no_nonce_replay` |
 | nonce imprévisible | `predictable_nonce_replay` |
-| MAC inforgeable | `forged_tag` |
+| MAC infalsifiable | `forged_tag` |
 | vérification du tag | `no_tag_modified_output` |
-| comparaison de l'empreinte | `no_meas_other_program` |
+| comparaison de la mesure | `no_meas_other_program` |
 | code exécuté = code mesuré | `late_write_attack` |
-| largeur fixe du nonce côté machine | `var_width_splice` |
+| largeur de nonce fixe côté machine | `var_width_splice` |
 | absence de collision | `collision_other_program` |
 
-Refus par le vérificateur complet : `modified_output_rejected`, `other_program_rejected`, `replayed_report_rejected`.
+## Ce qui n'est pas prouvé
 
-## Non prouvé
-
-- Aucun lien avec un processeur, un jeu d'instructions, une image mémoire ou un code exécutable ; les règles de `step` sont des obligations à décharger.
-- La confidentialité de la clé et son usage exclusif par l'étape d'exécution sont inscrits dans le modèle, pas démontrés.
-- Ni HMAC ni SHA-512 ne sont spécifiés ou implémentés : `mac` et `H` sont abstraits (empreinte de largeur fixe).
+- Aucun lien avec un processeur, un jeu d'instructions, une image mémoire ou du code exécutable. Les règles de `step` sont des obligations qui restent à démontrer.
+- Le secret de la clé et son usage réservé à l'étape d'exécution sont dans le modèle, pas prouvés.
+- Ni HMAC ni SHA-512 ne sont spécifiés ou implémentés : `mac` et `H` sont abstraits (mesure de largeur fixe).
 - `Unforgeable` est une idéalisation symbolique, sans borne de calcul ni probabilité.
 - Un seul programme chargé à la fois, exécution atomique, `Exec` abstrait, octets non bornés.
-- Le préfixe de domaine n'a aucun rôle : le modèle n'a pas d'autre usage de la clé.
+- Le préfixe de domaine ne joue aucun rôle : le modèle n'a pas d'autre usage de la clé.
 - Sûreté seulement : rien sur la vivacité, les canaux auxiliaires, les fautes ou l'accès physique.
 
+## Compilation
+
+Rocq 9.2, sans autre dépendance :
+
+```sh
+git clone https://github.com/aizelin/aizelin-attest.git
+cd aizelin-attest
+bash scripts/build.sh
+```
+
+| Fichier | Contenu |
+|---|---|
+| `proofs/Protocole.v` | le modèle, les hypothèses et les théorèmes principaux |
+| `proofs/Temoins.v` | les contre-exemples, les refus et le relevé des axiomes |
+
+## Contribuer, citer
+
+Une hypothèse oubliée, une phrase plus forte que la preuve ? Ouvrez une [issue](https://github.com/aizelin/aizelin-attest/issues/new/choose), en français ou en anglais. Pour citer ce travail : [CITATION.cff](CITATION.cff).
+
+## Projets liés
+
+Fait partie d'[Aizelin](https://github.com/aizelin/aizelin), un ordinateur RISC-V formellement vérifié. Voir aussi [aizelin-secure-boot](https://github.com/aizelin/aizelin-secure-boot) : Ed25519, SHA-512 et ChaCha20-Poly1305 prouvés pour RV32IM. Aucun théorème ne relie les deux.
+
 ## Licence
-[Apache License 2.0](LICENSE) : usage libre, y compris commercial ; licence de brevets incluse.
+
+[Apache License 2.0](LICENSE) : usage libre, y compris commercial ; licence de brevets comprise. Voir [NOTICE](NOTICE).

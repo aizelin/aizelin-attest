@@ -1,38 +1,78 @@
+<div align="center">
+
 # aizelin-attest
 
 [Français](README.fr.md) · **English**
 
-Rocq model of an attestation protocol: a verifier sends a nonce, a machine measures a program, runs it and returns (nonce, measurement, output, tag).
+**An attestation protocol, modelled and proved in Rocq.**<br/>
+If the verifier accepts a report, the expected program really ran, or two programs share the same hash.
 
-**The link with the processor is not proved.** The "machine" is a transition rule of the model, not hardware or software.
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+![Rocq 9.2](https://img.shields.io/badge/Rocq-9.2-c2410c)
+![Scope: model only](https://img.shields.io/badge/scope-model%20only-283272)
 
-## Build
+[At a glance](#at-a-glance) · [Protocol](#the-protocol) · [Theorems](#what-is-proved) · [Hypotheses](#what-is-assumed) · [Necessity](#why-each-check-is-needed) · [Limits](#what-is-not-proved) · [Build](#build)
 
-Rocq 9.2, no other dependency: `bash scripts/build.sh`
+</div>
 
-## Proved
+---
 
-Authenticated message: `domain ‖ nonce ‖ measurement ‖ length ‖ output`. The attacker chooses the loaded program, the nonce given to the machine and the (report, tag) handed to the verifier.
+> [!IMPORTANT]
+> **The link with a processor is not proved.** The "machine" is a transition rule of the model, not hardware or software.
+
+## At a glance
+
+| | |
+|---|---|
+| **What it is** | A Rocq model of remote attestation: a verifier sends a nonce, a machine measures a program, runs it and returns (nonce, measurement, output, tag) |
+| **What is proved** | An accepted report implies that the expected program ran after the challenge and produced this output, unless the hash has a collision |
+| **What is assumed** | An unforgeable tag and an unpredictable nonce, as explicit premises of the theorems |
+| **Axioms** | None: `Print Assumptions` reports "Closed under the global context" for the 17 results listed at the end of `proofs/Temoins.v` |
+| **What is missing** | Any link with a real machine, and a real MAC and hash |
+
+## The protocol
+
+```mermaid
+sequenceDiagram
+  participant V as Verifier
+  participant A as Attacker
+  participant M as Machine
+  V->>A: nonce
+  A->>M: program p, nonce
+  Note over M: measures p, runs it,<br/>then computes the tag
+  M->>A: report (nonce, measurement, output) and tag
+  A->>V: report and tag
+  Note over V: compares nonce, measurement and tag,<br/>then accepts or rejects
+```
+
+The attacker sits in the middle. It chooses the loaded program, the nonce given to the machine, and the (report, tag) handed to the verifier. The authenticated message is `domain ‖ nonce ‖ measurement ‖ length ‖ output`.
+
+## What is proved
 
 | Theorem | Statement |
 |---|---|
-| `encode_inj` | the encoding is injective for fixed nonce and measurement widths |
-| `accepted_report_ran` | accepted report: challenge, load of some `p` with that nonce, run of `p` producing the output, acceptance, in this order; `H p = H p0` |
-| `accepted_report_ran_p0` | a collision of `H` with `p0`, or `p0` ran |
+| `accepted_report_ran` | an accepted report implies, in this order: the challenge, the load of some `p` with that nonce, the run of `p` producing the output, the acceptance; and `H p = H p0` |
+| `accepted_report_ran_p0` | either `p0` ran, or `H` has a collision with `p0` |
 | `accepted_once` | a nonce is accepted only once |
-| `honest_run_accepted` | an honest session is accepted and satisfies the hypotheses |
+| `encode_inj` | the encoding is injective for fixed nonce and measurement widths |
+| `honest_run_accepted` | an honest session is accepted and satisfies the hypotheses, so the theorems are not vacuous |
 
-Axioms: none (`Print Assumptions`: "Closed under the global context" for the 17 results listed at the end of `proofs/Temoins.v`).
+`p0` is the expected program and `H` the hash used for the measurement. The full verifier also rejects a modified output, another program and a replayed report: `modified_output_rejected`, `other_program_rejected`, `replayed_report_rejected`.
 
-## Theorem hypotheses (premises, never proved)
+## What is assumed
 
-- `Unforgeable`: an accepted valid tag is for a message the machine authenticated earlier.
-- `Unpredictable`: the nonce of a challenge was not given to the machine before that challenge (a reused nonce breaks it).
-- Collision resistance of `H`: not assumed, the collision is a branch of the conclusion.
-- Verifier: compares nonce, measurement and tag.
-- Machine (rules of `step`): reads a fixed-width nonce, measures at load time, runs the measured code, emits a tag only after a run.
+These are premises of the theorems. They are never proved here.
 
-## Necessity (`proofs/Temoins.v`)
+- **`Unforgeable`**: an accepted valid tag is for a message the machine authenticated earlier.
+- **`Unpredictable`**: the nonce of a challenge was not given to the machine before that challenge. A reused nonce breaks it.
+- **The verifier** compares the nonce, the measurement and the tag.
+- **The machine** (rules of `step`) reads a fixed-width nonce, measures at load time, runs the measured code, and emits a tag only after a run.
+
+Collision resistance of `H` is *not* assumed: the collision is a branch of the conclusion.
+
+## Why each check is needed
+
+For each guarantee, `proofs/Temoins.v` proves a counterexample: remove the guarantee, and an attack goes through.
 
 | Guarantee removed | Counterexample |
 |---|---|
@@ -45,11 +85,9 @@ Axioms: none (`Print Assumptions`: "Closed under the global context" for the 17 
 | fixed nonce width on the machine side | `var_width_splice` |
 | no collision | `collision_other_program` |
 
-Rejection by the full verifier: `modified_output_rejected`, `other_program_rejected`, `replayed_report_rejected`.
+## What is not proved
 
-## Not proved
-
-- No link with a processor, an instruction set, a memory image or executable code; the rules of `step` are obligations still to be discharged.
+- No link with a processor, an instruction set, a memory image or executable code. The rules of `step` are obligations still to be discharged.
 - Key secrecy and its exclusive use by the run step are built into the model, not proved.
 - Neither HMAC nor SHA-512 is specified or implemented: `mac` and `H` are abstract (fixed-width measurement).
 - `Unforgeable` is a symbolic idealisation, with no computational bound or probability.
@@ -57,5 +95,29 @@ Rejection by the full verifier: `modified_output_rejected`, `other_program_rejec
 - The domain prefix plays no role: the model has no other use of the key.
 - Safety only: nothing about liveness, side channels, faults or physical access.
 
+## Build
+
+Rocq 9.2, no other dependency:
+
+```sh
+git clone https://github.com/aizelin/aizelin-attest.git
+cd aizelin-attest
+bash scripts/build.sh
+```
+
+| File | Content |
+|---|---|
+| `proofs/Protocole.v` | the model, the hypotheses and the main theorems |
+| `proofs/Temoins.v` | the counterexamples, the rejections and the axiom report |
+
+## Contributing, citing
+
+A forgotten hypothesis, or a sentence stronger than the proof? Open an [issue](https://github.com/aizelin/aizelin-attest/issues/new/choose), in English or French. To cite this work, use [CITATION.cff](CITATION.cff).
+
+## Related projects
+
+Part of [Aizelin](https://github.com/aizelin/aizelin), a formally verified RISC-V computer. See also [aizelin-secure-boot](https://github.com/aizelin/aizelin-secure-boot): Ed25519, SHA-512 and ChaCha20-Poly1305 proved for RV32IM. The two are not connected by any theorem.
+
 ## License
-[Apache License 2.0](LICENSE): free use, commercial included; patent grant included.
+
+[Apache License 2.0](LICENSE): free use, commercial included; patent grant included. See [NOTICE](NOTICE).
