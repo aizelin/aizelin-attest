@@ -54,3 +54,6 @@ Refus par le vérificateur complet : `modified_output_rejected`, `other_program_
 - Un seul programme chargé à la fois, exécution atomique, `Exec` abstrait, octets non bornés.
 - Le préfixe de domaine n'a aucun rôle : le modèle n'a pas d'autre usage de la clé.
 - Sûreté seulement : rien sur la vivacité, les canaux auxiliaires, les fautes ou l'accès physique.
+
+## Licence
+[Apache License 2.0](LICENSE) : usage libre, y compris commercial ; licence de brevets incluse.

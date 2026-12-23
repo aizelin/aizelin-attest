@@ -54,3 +54,6 @@ Rejection by the full verifier: `modified_output_rejected`, `other_program_rejec
 - One loaded program at a time, atomic run, abstract `Exec`, unbounded bytes.
 - The domain prefix plays no role: the model has no other use of the key.
 - Safety only: nothing about liveness, side channels, faults or physical access.
+
+## License
+[Apache License 2.0](LICENSE): free use, commercial included; patent grant included.
