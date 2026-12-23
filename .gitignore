@@ -1,0 +1,20 @@
+build/
+*.vo
+*.vok
+*.vos
+*.glob
+*.aux
+.*.aux
+*.log
+
+# fichiers de pilotage
+CLAUDE.md
+AGENTS.md
+REGLES.md
+PASSATION*
+DECISIONS*
+PROJETS-*
+PROMPT-REPRISE*
+BRIEF*
+briefs*
+.env
