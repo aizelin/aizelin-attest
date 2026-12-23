@@ -261,20 +261,34 @@ Section Protocole.
     - exact Hex.
   Qed.
 
-  (** Sous les mêmes prémisses : collision sur l'empreinte, ou bien c'est [p0] qui a tourné. *)
+  (** Collision rencontrée dans la session : un programme [p <> p0] de même empreinte que [p0] a été chargé et a
+      produit la sortie, et le nonce n'est pas consommé entre-temps. La seule existence d'une collision ([Collision])
+      serait trop faible : elle est vraisemblable pour toute empreinte de largeur fixe, quelle que soit la trace. *)
+  Definition CollisionRan (t1 : list (event (Prog K) (Tag K))) (r : report) (tg : Tag K) : Prop :=
+    exists p, p <> p0 K /\ H K p = H K (p0 K) /\
+    exists t0 a b c,
+      t1 = t0 ++ EChallenge (rnonce r) :: a ++ ELoad p (rnonce r) :: b ++ ERun p r tg :: c /\
+      Forall (keeps (rnonce r)) (a ++ ELoad p (rnonce r) :: b ++ ERun p r tg :: c) /\
+      Exec K p (rout r).
+
+  Lemma CollisionRan_Collision t1 r tg : CollisionRan t1 r tg -> Collision.
+  Proof. intros (p & Hne & He & _). exists p. auto. Qed.
+
+  (** Sous les mêmes prémisses : collision rencontrée dans la session, ou bien c'est [p0] qui a tourné. *)
   Corollary accepted_report_ran_p0 t1 r tg st :
     reach good (t1 ++ [EAccept r tg]) st ->
     Unforgeable (t1 ++ [EAccept r tg]) -> Unpredictable (t1 ++ [EAccept r tg]) ->
-    Collision \/
+    CollisionRan t1 r tg \/
     exists t0 a b c,
       t1 = t0 ++ EChallenge (rnonce r) :: a ++ ELoad (p0 K) (rnonce r) :: b ++ ERun (p0 K) r tg :: c /\
+      Forall (keeps (rnonce r)) (a ++ ELoad (p0 K) (rnonce r) :: b ++ ERun (p0 K) r tg :: c) /\
       Exec K (p0 K) (rout r).
   Proof.
     intros HR HU HF.
-    destruct (accepted_report_ran _ _ _ _ HR HU HF) as (_ & p & t0 & a & b & c & H1 & _ & H3 & H4).
+    destruct (accepted_report_ran _ _ _ _ HR HU HF) as (_ & p & t0 & a & b & c & H1 & H2 & H3 & H4).
     destruct (prog_dec K p (p0 K)) as [-> | Hne].
     - right. exists t0, a, b, c. auto.
-    - left. exists p. auto.
+    - left. exists p. split; [exact Hne|]. split; [exact H3|]. exists t0, a, b, c. auto.
   Qed.
 
   (** Un nonce n'est accepté qu'une fois : un rapport rejoué est refusé. *)

@@ -43,7 +43,7 @@ The attacker sits in the middle. It chooses the loaded program, the nonce given 
 | Theorem | Statement |
 |---|---|
 | `accepted_report_ran` | an accepted report implies, in this order: the challenge, the load of some `p` with that nonce, the run of `p` producing the output, the acceptance; and `H p = H p0` |
-| `accepted_report_ran_p0` | either `p0` ran, or `H` has a collision with `p0` |
+| `accepted_report_ran_p0` | either `p0` ran, or some `p ≠ p0` with `H p = H p0` was loaded and run during the session |
 | `accepted_once` | a nonce is accepted only once |
 | `encode_inj` | the encoding is injective for fixed nonce and measurement widths |
 | `honest_run_accepted` | an honest session is accepted and satisfies the hypotheses, so the theorems are not vacuous |
@@ -59,7 +59,7 @@ These are premises of the theorems. They are never proved here.
 - **The verifier** compares the nonce, the measurement and the tag.
 - **The machine** (rules of `step`) reads a fixed-width nonce, measures at load time, runs the measured code, and emits a tag only after a run.
 
-Collision resistance of `H` is *not* assumed. A fixed-width hash over programs of any length always has collisions, so `accepted_report_ran_p0` alone does not rule out another program: the statement to rely on is `accepted_report_ran`. That nobody can find such a program is a property of a real hash, outside this model.
+Collision resistance of `H` is *not* assumed. A fixed-width hash over programs of any length always has collisions, so `accepted_report_ran_p0` keeps another program with the same hash as a possible case, and names it as the one that ran in the session. That nobody can find such a program is a property of a real hash, outside this model.
 
 ## Why each check is needed
 

@@ -43,7 +43,7 @@ L'attaquant est au milieu. Il choisit le programme chargé, le nonce donné à l
 | Théorème | Énoncé |
 |---|---|
 | `accepted_report_ran` | un rapport accepté implique, dans cet ordre : le défi, le chargement d'un `p` avec ce nonce, l'exécution de `p` qui produit la sortie, l'acceptation ; et `H p = H p0` |
-| `accepted_report_ran_p0` | soit `p0` a tourné, soit `H` a une collision avec `p0` |
+| `accepted_report_ran_p0` | soit `p0` a tourné, soit un `p ≠ p0` tel que `H p = H p0` a été chargé et exécuté pendant la session |
 | `accepted_once` | un nonce n'est accepté qu'une fois |
 | `encode_inj` | l'encodage est injectif à largeurs de nonce et de mesure fixées |
 | `honest_run_accepted` | une session honnête est acceptée et satisfait les hypothèses : les théorèmes ne sont pas vides |
@@ -59,7 +59,7 @@ Ce sont des prémisses des théorèmes. Elles ne sont jamais prouvées ici.
 - **Le vérifieur** compare le nonce, la mesure et le tag.
 - **La machine** (règles de `step`) lit un nonce de largeur fixe, mesure au chargement, exécute le code mesuré et n'émet un tag qu'après une exécution.
 
-La résistance aux collisions de `H` n'est *pas* supposée. Une empreinte de largeur fixe sur des programmes de toute longueur a toujours des collisions : `accepted_report_ran_p0` seul n'exclut donc pas un autre programme, et l'énoncé sur lequel s'appuyer est `accepted_report_ran`. Que personne ne sache trouver un tel programme est une propriété d'une vraie empreinte, hors de ce modèle.
+La résistance aux collisions de `H` n'est *pas* supposée. Une empreinte de largeur fixe sur des programmes de toute longueur a toujours des collisions : `accepted_report_ran_p0` garde donc comme cas possible un autre programme de même empreinte, et le désigne comme celui qui a tourné pendant la session. Que personne ne sache trouver un tel programme est une propriété d'une vraie empreinte, hors de ce modèle.
 
 ## Pourquoi chaque contrôle est nécessaire
 
