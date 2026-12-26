@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this work, please cite it using the metadata from this file."
 type: software
 title: "aizelin-attest"
-abstract: "Rocq model of a remote attestation protocol, with proofs (model only, no code)."
+abstract: "Rocq model of a remote attestation protocol, with proofs, and proved code (bedrock2, RV32IM) that computes its report. No link with a processor is proved."
 authors:
   - name: "The Aizelin authors"
 license: Apache-2.0
