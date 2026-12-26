@@ -4,16 +4,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf build
 mkdir -p build
-cp proofs/*.v build/
+cp spec/*.v proofs/*.v build/
+python3 scripts/test-check.py
+python3 scripts/check-rocq.py sources build/*.v || { echo "ERREUR : Admitted ou axiome dans les sources"; exit 1; }
 cd build
-for f in Protocole Temoins; do
-  if ! rocq c -q -Q . Attest "$f.v" > "$f.log" 2>&1; then tail -n 40 "$f.log"; exit 1; fi
+for f in Hex Sha512 Hmac TestHmac Protocole Temoins Encodage Instance; do
+  if ! rocq c -q -Q . Attest "$f.v" > "$f.log" 2>&1; then echo "ERREUR : $f.v"; tail -n 40 "$f.log"; exit 1; fi
 done
-if grep -nE '\b(Admitted|admit|Axiom|Axioms|Parameter|Parameters|Conjecture)\b' ./*.v | grep -vE 'Aucun \[Axiom\]'; then
-  echo "ERREUR : Admitted ou axiome dans les sources"; exit 1
-fi
-cat Temoins.log
-total=$(grep -cE '^Print Assumptions ' Temoins.v)
-closed=$(grep -c '^Closed under the global context' Temoins.log)
+cat ./*.log
+total=$(cat ./*.v | grep -cE '^Print Assumptions ')
+closed=$(cat ./*.log | grep -c '^Closed under the global context' || true)
 echo "Closed under the global context : $closed / $total"
-[ "$total" -eq "$closed" ]
+attendu=48 # à ajuster quand un théorème contrôlé est ajouté ou retiré
+[ "$total" -eq "$attendu" ] && [ "$closed" -eq "$attendu" ] || { echo "ERREUR : $attendu théorèmes attendus"; exit 1; }

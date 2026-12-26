@@ -1,19 +1,29 @@
 (** Témoins et contre-exemples : une exécution honnête est acceptée ; chaque garantie retirée donne une
     acceptation sans que le programme attendu ait tourné pendant la session. *)
-From Stdlib Require Import List PeanoNat.
+From Stdlib Require Import List PeanoNat ZArith.
+From Stdlib Require Strings.Byte.
 From Attest Require Import Protocole.
 Import ListNotations.
+
+(** Octets écrits en décimal ; les programmes de l'exemple sont aussi des octets. *)
+Definition b (n : nat) : byte := match Byte.of_nat n with Some x => x | None => Byte.x00 end.
+Definition succ (x : byte) : byte := b (S (Byte.to_nat x)).
+Declare Scope octet_scope.
+Definition octet_of_Z (z : Z) : option byte := if Z.ltb z 0 then None else Byte.of_N (Z.to_N z).
+Definition octet_to_Z (x : byte) : Z := Z.of_N (Byte.to_N x).
+Number Notation Byte.byte octet_of_Z octet_to_Z : octet_scope.
+Open Scope octet_scope.
 
 (** Le programme [p] a pour empreinte [[p]] et pour sortie [[p + 1]] ; le vérificateur attend le programme 1.
     Le MAC est « idéal » : le tag est le message ; c'est [Unforgeable] qui interdit de le fabriquer. *)
 Definition demo : sys :=
-  Sys nat Nat.eq_dec bytes (fun p => [p]) (fun p o => o = [S p]) (fun m => m) [0] (fun k => [k]) 1 1 1
+  Sys byte Byte.byte_eq_dec bytes (fun p => [p]) (fun p o => o = [succ p]) (fun m => m) [0] (fun k => [b k]) 1%nat 1%nat 1%nat
       (fun _ => eq_refl) (fun _ => eq_refl) 1.
 
 Definition ev := event (Prog demo) (Tag demo).
 Definition R (n h o : bytes) : report := Report n h o.
 Definition T (r : report) : bytes := mac demo (encode demo r).
-Definition ran (p : nat) (n : bytes) : ev := ERun p (R n [p] [S p]) (T (R n [p] [S p])).
+Definition ran (p : byte) (n : bytes) : ev := ERun p (R n [p] [succ p]) (T (R n [p] [succ p])).
 
 (** * Exécution honnête *)
 Lemma demo_honest :
@@ -169,7 +179,7 @@ Proof. attack. Qed.
 
 (** 8. Collision sur l'empreinte : la seconde branche du corollaire ne peut pas être supprimée. *)
 Definition demo_coll : sys :=
-  Sys nat Nat.eq_dec bytes (fun _ => [1]) (fun p o => o = [S p]) (fun m => m) [0] (fun k => [k]) 1 1 1
+  Sys byte Byte.byte_eq_dec bytes (fun _ => [1]) (fun p o => o = [succ p]) (fun m => m) [0] (fun k => [b k]) 1%nat 1%nat 1%nat
       (fun _ => eq_refl) (fun _ => eq_refl) 1.
 
 Theorem collision_other_program :
@@ -194,6 +204,9 @@ Proof.
 Qed.
 
 Print Assumptions encode_inj.
+Print Assumptions accepted_authenticated_ran.
+Print Assumptions accepted_ran_or_forgery.
+Print Assumptions unforgeable_not_invariant.
 Print Assumptions accepted_report_ran.
 Print Assumptions accepted_report_ran_p0.
 Print Assumptions accepted_once.

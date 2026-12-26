@@ -1,17 +1,19 @@
 (** Modèle abstrait d'un protocole d'attestation entre un vérificateur et une machine.
 
-    Aucun [Axiom].  L'inforgeabilité du MAC ([Unforgeable]) et l'imprévisibilité du nonce ([Unpredictable]) sont des
+    Aucun axiome.  L'inforgeabilité du MAC ([Unforgeable]) et l'imprévisibilité du nonce ([Unpredictable]) sont des
     prémisses des théorèmes, portant sur la trace.  L'attaquant choisit librement le programme chargé, le nonce
     fourni à la machine et le couple (rapport, tag) remis au vérificateur : rejeu et modification sont compris.
     Ce que la machine doit garantir est écrit dans [step] ; aucun lien avec un processeur n'est prouvé ici. *)
 From Stdlib Require Import List PeanoNat.
+From Stdlib Require Strings.Byte.
 Import ListNotations.
 
 (** * Messages *)
 
-(** Un octet est un [nat] : aucune borne n'est utilisée. *)
-Definition bytes := list nat.
-Definition bytes_dec : forall a b : bytes, {a = b} + {a <> b} := list_eq_dec Nat.eq_dec.
+(** Un octet est un [byte] : 256 valeurs. *)
+Notation byte := Byte.byte.
+Definition bytes := list byte.
+Definition bytes_dec : forall a b : bytes, {a = b} + {a <> b} := list_eq_dec Byte.byte_eq_dec.
 
 Record report := Report { rnonce : bytes; rmeas : bytes; rout : bytes }.
 
@@ -144,6 +146,24 @@ Section Protocole.
   Definition Unpredictable (t : list ev) : Prop :=
     forall t1 n t2, t = t1 ++ EChallenge n :: t2 -> forall p, ~ In (ELoad p n) t1.
 
+  (** Le message [m] a été authentifié par la machine dans [t]. *)
+  Definition Authenticated (t : list ev) (m : bytes) : Prop :=
+    exists p r tg, In (ERun p r tg) t /\ encode K r = m.
+
+  Lemma authenticated_dec t m : {Authenticated t m} + {~ Authenticated t m}.
+  Proof.
+    induction t as [|e t IH].
+    - right. intros (p & r & tg & [] & _).
+    - destruct IH as [Hy | Hn].
+      + left. destruct Hy as (p & r & tg & Hin & He). exists p, r, tg. split; [right; exact Hin | exact He].
+      + destruct e as [n | p n | p | p r tg | r tg].
+        4: destruct (bytes_dec (encode K r) m) as [He | He];
+             [left; exists p, r, tg; split; [left; reflexivity | exact He] |].
+        all: right; intros (p' & r' & tg' & [Hx | Hin] & He'); [|apply Hn; exists p', r', tg'; auto].
+        all: try discriminate Hx.
+        injection Hx as <- <- <-. contradiction.
+  Qed.
+
   Definition Collision : Prop := exists p, p <> p0 K /\ H K p = H K (p0 K).
 
   (** [e] ne consomme pas la session ouverte avec [n]. *)
@@ -223,11 +243,10 @@ Section Protocole.
 
   (** * Sûreté du vérificateur *)
 
-  (** Rapport accepté => dans l'ordre : défi [n], chargement d'un [p] avec [n], exécution de [p] produisant la
-      sortie du rapport, émission du tag, acceptation ; la session n'est consommée qu'à la fin ; [H p = H p0]. *)
-  Theorem accepted_report_ran t1 r tg st :
+  (** Rapport accepté dont le message a été authentifié par la machine : aucune hypothèse sur [mac]. *)
+  Lemma accepted_authenticated_ran t1 r tg st :
     reach good (t1 ++ [EAccept r tg]) st ->
-    Unforgeable (t1 ++ [EAccept r tg]) -> Unpredictable (t1 ++ [EAccept r tg]) ->
+    Authenticated t1 (encode K r) -> Unpredictable (t1 ++ [EAccept r tg]) ->
     tg = tag r /\
     exists p t0 a b c,
       t1 = t0 ++ EChallenge (rnonce r) :: a ++ ELoad p (rnonce r) :: b ++ ERun p r tg :: c /\
@@ -240,14 +259,14 @@ Section Protocole.
     specialize (Hn eq_refl). specialize (Hm eq_refl). specialize (Ht eq_refl). subst n tg.
     split; [reflexivity|].
     destruct (reach_pending good _ _ eq_refl HR _ Hin) as (Hlen & t0 & t2 & Ht1 & Hses).
-    destruct (HU t1 r [] eq_refl) as (p & r' & Hrun & Henc).
+    destruct HU as (p & r' & tg' & Hrun & Henc).
     apply in_split in Hrun. destruct Hrun as (X & c & HX).
-    destruct (reach_run _ _ _ HR _ _ _ _ _ HX) as (_ & Hex & p1 & Hld & Hme & Hpp & Hw).
+    destruct (reach_run _ _ _ HR _ _ _ _ _ HX) as (Htg & Hex & p1 & Hld & Hme & Hpp & Hw).
     assert (r' = r) as ->.
     { apply (encode_inj K); [| |exact Henc].
       - rewrite (Hw eq_refl), Hlen. reflexivity.
       - rewrite Hme, Hm, !H_len. reflexivity. }
-    specialize (Hpp eq_refl). subst p1.
+    subst tg'. specialize (Hpp eq_refl). subst p1.
     apply in_split in Hld. destruct Hld as (A & b & ->).
     assert (Hpos : A ++ ELoad p (rnonce r) :: (b ++ ERun p r (tag r) :: c) = t0 ++ EChallenge (rnonce r) :: t2).
     { rewrite <- Ht1, HX, <- app_assoc. reflexivity. }
@@ -261,9 +280,26 @@ Section Protocole.
     - exact Hex.
   Qed.
 
+  (** Rapport accepté => dans l'ordre : défi [n], chargement d'un [p] avec [n], exécution de [p] produisant la
+      sortie du rapport, émission du tag, acceptation ; la session n'est consommée qu'à la fin ; [H p = H p0]. *)
+  Theorem accepted_report_ran t1 r tg st :
+    reach good (t1 ++ [EAccept r tg]) st ->
+    Unforgeable (t1 ++ [EAccept r tg]) -> Unpredictable (t1 ++ [EAccept r tg]) ->
+    tg = tag r /\
+    exists p t0 a b c,
+      t1 = t0 ++ EChallenge (rnonce r) :: a ++ ELoad p (rnonce r) :: b ++ ERun p r tg :: c /\
+      Forall (keeps (rnonce r)) (a ++ ELoad p (rnonce r) :: b ++ ERun p r tg :: c) /\
+      H K p = H K (p0 K) /\ Exec K p (rout r).
+  Proof.
+    intros HR HU HF. pose proof HR as HR'. apply reach_last in HR'. destruct HR' as (st0 & _ & Hs).
+    inversion Hs as [| | | |n r0 t0' st1 Hin Hn Hm Ht]; subst. specialize (Ht eq_refl). subst tg.
+    apply (accepted_authenticated_ran _ _ _ _ HR); [|exact HF].
+    destruct (HU t1 r [] eq_refl) as (p & r' & Hrun & Henc). exists p, r', (tag r). auto.
+  Qed.
+
   (** Collision rencontrée dans la session : un programme [p <> p0] de même empreinte que [p0] a été chargé et a
-      produit la sortie, et le nonce n'est pas consommé entre-temps. La seule existence d'une collision ([Collision])
-      serait trop faible : elle est vraisemblable pour toute empreinte de largeur fixe, quelle que soit la trace. *)
+      produit la sortie, sans que le nonce soit consommé avant. La seule existence d'une collision ([Collision]) serait trop faible : elle est vraisemblable
+      pour toute empreinte de largeur fixe, quelle que soit la trace. *)
   Definition CollisionRan (t1 : list (event (Prog K) (Tag K))) (r : report) (tg : Tag K) : Prop :=
     exists p, p <> p0 K /\ H K p = H K (p0 K) /\
     exists t0 a b c,
@@ -286,6 +322,26 @@ Section Protocole.
   Proof.
     intros HR HU HF.
     destruct (accepted_report_ran _ _ _ _ HR HU HF) as (_ & p & t0 & a & b & c & H1 & H2 & H3 & H4).
+    destruct (prog_dec K p (p0 K)) as [-> | Hne].
+    - right. exists t0, a, b, c. auto.
+    - left. exists p. split; [exact Hne|]. split; [exact H3|]. exists t0, a, b, c. auto.
+  Qed.
+
+  (** Énoncé sans hypothèse sur [mac] : rapport accepté => falsification (tag valide sur un message que la machine
+      n'a pas authentifié avant), ou collision rencontrée dans la session, ou bien c'est [p0] qui a tourné. *)
+  Theorem accepted_ran_or_forgery t1 r tg st :
+    reach good (t1 ++ [EAccept r tg]) st -> Unpredictable (t1 ++ [EAccept r tg]) ->
+    tg = tag r /\
+    (~ Authenticated t1 (encode K r) \/ CollisionRan t1 r tg \/
+     exists t0 a b c,
+       t1 = t0 ++ EChallenge (rnonce r) :: a ++ ELoad (p0 K) (rnonce r) :: b ++ ERun (p0 K) r tg :: c /\
+       Forall (keeps (rnonce r)) (a ++ ELoad (p0 K) (rnonce r) :: b ++ ERun (p0 K) r tg :: c) /\
+       Exec K (p0 K) (rout r)).
+  Proof.
+    intros HR HF. split.
+    { apply reach_last in HR. destruct HR as (st0 & _ & Hs). inversion Hs; subst; auto. }
+    destruct (authenticated_dec t1 (encode K r)) as [HA | HA]; [right | left; exact HA].
+    destruct (accepted_authenticated_ran _ _ _ _ HR HA HF) as (_ & p & t0 & a & b & c & H1 & H2 & H3 & H4).
     destruct (prog_dec K p (p0 K)) as [-> | Hne].
     - right. exists t0, a, b, c. auto.
     - left. exists p. split; [exact Hne|]. split; [exact H3|]. exists t0, a, b, c. auto.
@@ -369,4 +425,22 @@ Proof.
     injection Heq as -> _. exists (p0 K), r. split; [cbn; auto | reflexivity].
   - intros t1 m t2 Heq q Hin. subst t. splits Heq; try discriminate.
     exact Hin.
+Qed.
+
+(** [Unforgeable] porte sur une trace donnée.  Étendue à toutes les traces accessibles, elle est fausse pour tout
+    [mac], même idéal : le modèle laisse l'attaquant présenter n'importe quel tag, donc aussi le bon. *)
+Theorem unforgeable_not_invariant (K : sys) n o :
+  length n = NL K ->
+  let r := Report n (H K (p0 K)) o in
+  let t := [EChallenge n; EAccept r (mac K (encode K r))] in
+  (exists st, reach K good t st) /\ Unpredictable K t /\ ~ Authenticated K [EChallenge n] (encode K r) /\
+  ~ Unforgeable K t.
+Proof.
+  intros Hn r t. split; [|split; [|split]].
+  - eexists. apply reach_of_steps.
+    eapply ss_cons; [apply s_challenge; exact Hn|].
+    eapply ss_cons; [apply (s_accept K good n); [left; reflexivity | | |]; reflexivity|apply ss_nil].
+  - intros t1 m t2 Heq q Hin. subst t. splits Heq; try discriminate. exact Hin.
+  - intros (p & r' & tg & [Hx | []] & _). discriminate Hx.
+  - intros HU. destruct (HU [EChallenge n] r [] eq_refl) as (p & r' & [Hx | []] & _). discriminate Hx.
 Qed.
