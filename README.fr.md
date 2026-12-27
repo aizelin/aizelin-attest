@@ -154,7 +154,7 @@ Une hypothèse oubliée, une phrase plus forte que la preuve ? Ouvrez une [issue
 
 ## Projets liés
 
-Fait partie d'[Aizelin](https://github.com/aizelin/aizelin), un ordinateur RISC-V formellement vérifié. Le code du rapport appelle le SHA-512 prouvé dans [aizelin-secure-boot](https://github.com/aizelin/aizelin-secure-boot), qui prouve aussi Ed25519 et ChaCha20-Poly1305 pour RV32IM.
+Fait partie d'[Aizelin](https://github.com/aizelin/aizelin), un ordinateur RISC-V avec des preuves formelles (portée et écarts ouverts dans son README). Le code du rapport appelle le SHA-512 prouvé dans [aizelin-secure-boot](https://github.com/aizelin/aizelin-secure-boot), qui prouve aussi Ed25519 et ChaCha20-Poly1305 pour RV32IM.
 
 ## Licence
 

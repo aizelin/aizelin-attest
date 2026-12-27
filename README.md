@@ -154,7 +154,7 @@ A forgotten hypothesis, or a sentence stronger than the proof? Open an [issue](h
 
 ## Related projects
 
-Part of [Aizelin](https://github.com/aizelin/aizelin), a formally verified RISC-V computer. The report code calls the SHA-512 proved in [aizelin-secure-boot](https://github.com/aizelin/aizelin-secure-boot), which also proves Ed25519 and ChaCha20-Poly1305 for RV32IM.
+Part of [Aizelin](https://github.com/aizelin/aizelin), a RISC-V computer with formal proofs (scope and open gaps in its README). The report code calls the SHA-512 proved in [aizelin-secure-boot](https://github.com/aizelin/aizelin-secure-boot), which also proves Ed25519 and ChaCha20-Poly1305 for RV32IM.
 
 ## License
 
